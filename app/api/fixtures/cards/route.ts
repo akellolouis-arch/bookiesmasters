@@ -24,10 +24,10 @@ export async function GET(req: Request) {
     const isToday = !isLive && date === todayStr;
 
     const cacheHeader = (isLive || isToday)
-      ? 'public, s-maxage=15, stale-while-revalidate=30'
+      ? 'public, s-maxage=45, stale-while-revalidate=60'
       : isOldPast
       ? 'public, s-maxage=86400, stale-while-revalidate=86400'
-      : 'public, s-maxage=60, stale-while-revalidate=120';
+      : 'public, s-maxage=180, stale-while-revalidate=300';
 
     return NextResponse.json(
       { date, fixtures },

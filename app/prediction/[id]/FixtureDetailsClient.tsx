@@ -44,7 +44,18 @@ interface FixtureDetailsClientProps {
     data: FixtureDetailsData;
 }
 
-const fetcher = (url: string) => fetch(url, { cache: "no-store" }).then((res) => res.json());
+const fetcher = async (fixtureId: number) => {
+    const renderBase = process.env.NEXT_PUBLIC_API_URL;
+    if (renderBase) {
+        try {
+            const res = await fetch(`${renderBase}/api/fixtures/${fixtureId}`);
+            if (res.ok) return res.json();
+        } catch {
+            // Fall back to Next.js API route if external API fails
+        }
+    }
+    return fetch(`/api/fixtures/${fixtureId}`).then((res) => res.json());
+};
 
 const LIVE_STATUSES = ["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"];
 const FINAL_STATUSES = ["FT", "AET", "PEN", "PST", "CANC", "ABD", "AWD", "WO"];
@@ -72,16 +83,19 @@ const FixtureDetailsClient: React.FC<FixtureDetailsClientProps> = ({ data: initi
     const [awayTab, setAwayTab] = useState<"all" | "away">("all");
 
     const { data: swrData } = useSWR(
-        shouldFetchUpdates ? `/api/fixtures/${initialData.fixtureId}` : null,
-        fetcher,
+        shouldFetchUpdates ? ["fixture-detail", initialData.fixtureId] : null,
+        ([, fixtureId]) => fetcher(fixtureId as number),
         {
             refreshInterval: (latestData: any) => {
                 const currentStatus = latestData?.data?.status || initialData?.status;
                 if (currentStatus && FINAL_STATUSES.includes(currentStatus)) {
                     return 0;
                 }
-                return 30000;
+                return 60000;
             },
+            refreshWhenHidden: false,
+            refreshWhenOffline: false,
+            dedupingInterval: 15000,
             revalidateOnMount: true,
             revalidateOnFocus: true,
         }

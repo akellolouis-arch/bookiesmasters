@@ -38,44 +38,41 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         dates.push(d.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }));
     }
 
-    const dateRoutes: MetadataRoute.Sitemap = dates.flatMap((date) => [
-        {
-            url: `${baseUrl}/predictions/${date}`,
-            lastModified: new Date(),
-            changeFrequency: 'hourly',
-            priority: 0.8,
-        },
-        {
+    const dateRoutes: MetadataRoute.Sitemap = dates.map((date) => ({
+        url: `${baseUrl}/predictions/${date}`,
+        lastModified: new Date(),
+        changeFrequency: 'daily' as const,
+        priority: 0.8,
+    })).concat(
+        dates.map((date) => ({
             url: `${baseUrl}/fixtures/${date}`,
             lastModified: new Date(),
-            changeFrequency: 'hourly',
+            changeFrequency: 'daily' as const,
             priority: 0.7,
-        }
-    ]);
+        }))
+    );
 
-    // 3. specific Matches (Fetch from DB)
+    // 3. Active & near-term Matches (Keep crawl budget focused to limit cold SSR hits)
     let matchRoutes: MetadataRoute.Sitemap = [];
     try {
         await dbConnect();
 
-        // Fetch active matches for next 2 days to keep sitemap manageable but relevant
-        // (Google crawls frequent pages, we don't need 3000 matches in sitemap, just the important upcoming ones)
         const future = new Date();
-        future.setDate(future.getDate() + 3); // next 3 days
+        future.setDate(future.getDate() + 2);
         const past = new Date();
-        past.setHours(past.getHours() - 24); // Keep recent results for 24h
+        past.setHours(past.getHours() - 6);
 
         const fixtures = await Fixture.find({
             "fixture.fixture.date": { $gte: past.toISOString(), $lte: future.toISOString() }
         })
             .select("fixtureId updatedAt")
-            .limit(2000) // Safety limit
+            .limit(500)
             .lean();
 
         matchRoutes = fixtures.map((f: any) => ({
             url: `${baseUrl}/prediction/${f.fixtureId}`,
             lastModified: f.updatedAt || new Date(),
-            changeFrequency: 'hourly',
+            changeFrequency: 'daily',
             priority: 0.7,
         }));
 

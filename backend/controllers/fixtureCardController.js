@@ -7,7 +7,10 @@ export async function fetchFixtureCardsByDate(req, res) {
       return res.status(400).json({ error: "Date parameter is required (YYYY-MM-DD)" });
     }
 
-    const fixtures = await getFixturesGroupedByLeague(date);
+    const fixtures =
+      date === "live"
+        ? await getLiveFixturesGroupedByLeague({ allFixtures: true })
+        : await getFixturesGroupedByLeague(date);
 
     // Calculate total leagues for statistics/meta
     const totalLeagues = fixtures.length;
@@ -25,7 +28,8 @@ export async function fetchFixtureCardsByDate(req, res) {
 
 export async function fetchLiveFixtureCards(req, res) {
   try {
-    const fixtures = await getLiveFixturesGroupedByLeague();
+    const allFixtures = req.query.all === "1" || req.query.all === "true";
+    const fixtures = await getLiveFixturesGroupedByLeague({ allFixtures });
     const totalLeagues = fixtures.length;
     res.json({
       totalLeagues,

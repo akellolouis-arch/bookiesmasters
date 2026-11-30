@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getLiveFixturesGroupedByLeague } from '@/backend/services/fixtureCardService';
 import dbConnect from '@/lib/mongoose';
 
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
@@ -12,7 +13,7 @@ export async function GET() {
       { fixtures },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30',
+          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
         },
       }
     );

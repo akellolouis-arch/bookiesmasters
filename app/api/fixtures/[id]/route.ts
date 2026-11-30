@@ -28,8 +28,8 @@ export async function GET(
             {
                 headers: {
                     "Cache-Control": isVolatile
-                        ? "no-store, must-revalidate"
-                        : "public, s-maxage=60, stale-while-revalidate=120",
+                        ? "public, s-maxage=30, stale-while-revalidate=60"
+                        : "public, s-maxage=300, stale-while-revalidate=600",
                 },
             }
         );

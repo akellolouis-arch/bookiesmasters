@@ -4,9 +4,9 @@ import FixtureDetailsClient from "./FixtureDetailsClient";
 import { getFixtureById } from "@/backend/services/fixtureService";
 import dbConnect from "@/lib/mongoose";
 
-export const revalidate = 60; // ISR: cache match pages for 60 seconds at Edge
+export const revalidate = 300; // ISR: cache match pages for 5 minutes at Edge
 
-const FETCH_TIMEOUT_MS = 3_000;
+const FETCH_TIMEOUT_MS = 8_000;
 
 interface FixtureDetailData {
     fixtureId: number;
@@ -32,23 +32,12 @@ interface FixtureDetailData {
 function fetchWithTimeout(url: string): Promise<Response> {
     return fetch(url, {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        next: { revalidate: 60 },
+        next: { revalidate: 300 },
     });
 }
 
 const getFixture = cache(async (id: string): Promise<FixtureDetailData | null> => {
-    // 1. Direct database connection (Instant: ~50-100ms, immune to external cold starts)
-    try {
-        await dbConnect();
-        const dbData = await getFixtureById(id);
-        if (dbData) {
-            return dbData as unknown as FixtureDetailData;
-        }
-    } catch (dbErr) {
-        console.warn(`[FixturePage] DB direct query failed for fixture ${id}, trying API fallback:`, dbErr);
-    }
-
-    // 2. Fallback to API if DB direct query did not find it or encountered an error
+    // 1. Prefer Render backend API first (offloads Mongoose & team form CPU off Vercel)
     const base = process.env.NEXT_PUBLIC_API_URL;
     if (base) {
         try {
@@ -62,8 +51,19 @@ const getFixture = cache(async (id: string): Promise<FixtureDetailData | null> =
                 return null;
             }
         } catch (e) {
-            console.warn(`[FixturePage] API fetch fallback failed for ${id}:`, e);
+            console.warn(`[FixturePage] API fetch failed for ${id}, falling back to DB:`, e);
         }
+    }
+
+    // 2. Direct database fallback if external API is unavailable
+    try {
+        await dbConnect();
+        const dbData = await getFixtureById(id);
+        if (dbData) {
+            return dbData as unknown as FixtureDetailData;
+        }
+    } catch (dbErr) {
+        console.warn(`[FixturePage] DB fallback failed for fixture ${id}:`, dbErr);
     }
 
     return null;

@@ -84,26 +84,42 @@ export default function FixturesList({
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Fetch all fixtures on date change & keep live/today scores fresh
+  // Fetch all fixtures on date change & keep live/today scores fresh via Render backend first
   useEffect(() => {
     let isCancelled = false;
+    let lastFetchTime = Date.now();
     const kenyaToday = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-    const kenyaYesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
     const isLiveView = selectedDate === "live";
     const isTodayView = selectedDate === kenyaToday;
-    const isVolatileView = isLiveView || isTodayView || selectedDate === kenyaYesterday;
+    const isVolatileView = isLiveView || isTodayView;
+    const renderBase = process.env.NEXT_PUBLIC_API_URL;
 
-    async function fetchFixtures({ silent = false, noStore = false } = {}) {
+    async function fetchFixtures({ silent = false } = {}) {
       if (!silent) setIsFetching(true);
       try {
-        let apiUrl = `/api/fixtures/cards?date=${selectedDate}`;
-        if (isLiveView) {
-          apiUrl = `/api/fixtures/live`;
+        const localUrl = isLiveView
+          ? `/api/fixtures/live`
+          : `/api/fixtures/cards?date=${selectedDate}`;
+        const renderUrl = !isLiveView && renderBase
+          ? `${renderBase}/api/fixtures/cards?date=${selectedDate}`
+          : null;
+
+        let res: Response | null = null;
+        if (renderUrl) {
+          try {
+            res = await fetch(renderUrl);
+            if (!res.ok) res = null;
+          } catch {
+            res = null;
+          }
+        }
+        if (!res) {
+          res = await fetch(localUrl);
         }
 
-        const res = await fetch(apiUrl, noStore ? { cache: "no-store" } : undefined);
         const data = await res.json();
         const rawFixtures = data?.fixtures || [];
+        lastFetchTime = Date.now();
 
         if (!isCancelled && Array.isArray(rawFixtures)) {
           const mapped: LeagueGroup[] = rawFixtures
@@ -134,25 +150,41 @@ export default function FixturesList({
       isFirstRender.current = false;
       if (initialData.length > 0) {
         if (isVolatileView) {
-          fetchFixtures({ silent: true, noStore: true });
+          fetchFixtures({ silent: true });
         }
       } else {
         fetchFixtures();
       }
     } else {
-      fetchFixtures({ noStore: isVolatileView });
+      fetchFixtures();
     }
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
-    if (isLiveView || isTodayView) {
+    const handleVisibilityChange = () => {
+      if (
+        isVolatileView &&
+        document.visibilityState === "visible" &&
+        Date.now() - lastFetchTime >= 45_000
+      ) {
+        fetchFixtures({ silent: true });
+      }
+    };
+
+    if (isVolatileView) {
       intervalId = setInterval(() => {
-        fetchFixtures({ silent: true, noStore: true });
-      }, 30000);
+        if (document.visibilityState === "visible") {
+          fetchFixtures({ silent: true });
+        }
+      }, 60_000);
+      document.addEventListener("visibilitychange", handleVisibilityChange);
     }
 
     return () => {
       isCancelled = true;
       if (intervalId) clearInterval(intervalId);
+      if (isVolatileView) {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
     };
   }, [selectedDate]);
 

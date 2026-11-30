@@ -4,7 +4,7 @@ import { getFixturesGroupedByLeague } from "@/backend/services/fixtureCardServic
 import dbConnect from "@/lib/mongoose";
 import { Suspense } from "react";
 
-export const revalidate = 15; // Cache fixtures for 15 seconds at Edge
+export const revalidate = 60; // Cache fixtures for 60 seconds at Edge
 
 export async function generateMetadata({ params }: { params: Promise<{ date?: string }> }) {
   const resolvedParams = await params;
@@ -37,24 +37,45 @@ export default async function FixturesPage({
   }
 
   let initialData: any[] = [];
+  let rawFixtures: any[] | null = null;
 
-  try {
-    await dbConnect();
-    const rawFixtures = await getFixturesGroupedByLeague(date);
-
-    if (rawFixtures && Array.isArray(rawFixtures)) {
-      initialData = rawFixtures
-        .map((f: any) => ({
-          id: f.league.id,
-          name: f.league.name,
-          logo: f.league.logo,
-          country: f.league.country,
-          matches: f.matches,
-        }))
-        .filter((league: any) => league.matches.length > 0);
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (base) {
+    try {
+      const res = await fetch(`${base}/api/fixtures/cards?date=${date}`, {
+        signal: AbortSignal.timeout(8000),
+        next: { revalidate: 60 },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.fixtures)) {
+          rawFixtures = json.fixtures;
+        }
+      }
+    } catch (err) {
+      console.warn(`⚠️ Render fixtures fetch failed for ${date}, falling back to DB:`, err);
     }
-  } catch (error) {
-    console.error("❌ Error fetching fixtures in Server Component:", error);
+  }
+
+  if (!rawFixtures) {
+    try {
+      await dbConnect();
+      rawFixtures = await getFixturesGroupedByLeague(date);
+    } catch (error) {
+      console.error("❌ Error fetching fixtures in Server Component:", error);
+    }
+  }
+
+  if (rawFixtures && Array.isArray(rawFixtures)) {
+    initialData = rawFixtures
+      .map((f: any) => ({
+        id: f.league.id,
+        name: f.league.name,
+        logo: f.league.logo,
+        country: f.league.country,
+        matches: f.matches,
+      }))
+      .filter((league: any) => league.matches.length > 0);
   }
 
   return (

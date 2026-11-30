@@ -5,19 +5,19 @@ import LeagueDetailsClient, { LeagueDetailsData } from "./LeagueDetailsClient";
 import { getLeagueDetails } from "@/backend/services/leagueService";
 import dbConnect from "@/lib/mongoose";
 
-export const revalidate = 120; // Revalidate every 2 minutes
+export const revalidate = 300; // Revalidate every 5 minutes
 
-const FETCH_TIMEOUT_MS = 3_000;
+const FETCH_TIMEOUT_MS = 4_000;
 
 function fetchWithTimeout(url: string): Promise<Response> {
     return fetch(url, {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        next: { revalidate: 120 },
+        next: { revalidate: 300 },
     });
 }
 
 const getLeague = cache(async (id: string): Promise<LeagueDetailsData | null> => {
-    // 1. Direct database connection (Instant: ~50-100ms, immune to external cold starts)
+    // 1. Direct database connection (Cached at Edge for 5m via revalidate = 300)
     try {
         await dbConnect();
         const data = await getLeagueDetails(id);
