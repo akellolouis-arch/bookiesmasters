@@ -13,16 +13,10 @@ interface BannerItem {
 
 const BANNERS: BannerItem[] = [
   {
-    id: "megapari_kane",
-    title: "Megapari Harry Kane 200% Welcome Bonus",
-    image: "/banners/megapari/megapari_kane_200.jpg",
-    alt: "Megapari 200% Welcome Bonus on First Deposits - Promo Code BKMS254",
-  },
-  {
     id: "megapari_yamal",
     title: "Megapari Lamine Yamal 200% Welcome Bonus",
-    image: "/banners/megapari/megapari_yamal_200.jpg",
-    alt: "Megapari 200% Welcome Bonus on First Deposits - Promo Code BKMS254",
+    image: "/banners/megapari/megapari_yamal_slim.jpg",
+    alt: "Megapari 200% Welcome Bonus on the First Deposits",
   },
 ];
 
@@ -35,7 +29,6 @@ export default function MegapariBanner({ variantId }: { variantId?: string } = {
       setSelectedBanner(pinnedBanner);
       return;
     }
-    // Randomly pick one of the 2 Megapari horizontal banners on client mount when not pinned
     const randomIndex = Math.floor(Math.random() * BANNERS.length);
     setSelectedBanner(BANNERS[randomIndex]);
   }, [pinnedBanner]);
@@ -46,17 +39,17 @@ export default function MegapariBanner({ variantId }: { variantId?: string } = {
         href={MEGAPARI_AFFILIATE_URL}
         target="_blank"
         rel="noopener noreferrer sponsored"
-        className="group block relative overflow-hidden rounded-xl border border-gray-200/90 bg-[#0d2a4c] shadow-xs animate-pulse-subtle transition-all duration-300 max-w-2xl mx-auto cursor-pointer aspect-[1024/341]"
-        title="Megapari 200% Welcome Bonus with Promo Code BKMS254"
+        className="group block relative overflow-hidden rounded-xl border border-gray-200/90 bg-[#0d2a4c] shadow-xs animate-pulse-subtle transition-all duration-300 max-w-2xl mx-auto cursor-pointer aspect-[1024/148]"
+        title="Megapari 200% Welcome Bonus on the First Deposits"
       >
         <div className="relative w-full h-full overflow-hidden">
           <Image
             src={selectedBanner.image}
             alt={selectedBanner.alt}
             width={1024}
-            height={341}
+            height={148}
             priority={false}
-            className="w-full h-full object-contain group-hover:scale-[1.015] transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-[1.015] transition-transform duration-300"
           />
         </div>
       </a>

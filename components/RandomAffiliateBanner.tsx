@@ -15,7 +15,6 @@ const MELBET_BANNERS: AffiliateBannerEntry[] = [
 ];
 
 const MEGAPARI_BANNERS: AffiliateBannerEntry[] = [
-  { brand: "megapari", variantId: "megapari_kane" },
   { brand: "megapari", variantId: "megapari_yamal" },
 ];
 
