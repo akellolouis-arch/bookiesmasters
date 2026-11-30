@@ -19,8 +19,7 @@ const MEGAPARI_BANNERS: AffiliateBannerEntry[] = [
 ];
 
 const PARIPESA_BANNERS: AffiliateBannerEntry[] = [
-  { brand: "paripesa", variantId: "arsenal_vs_man_city" },
-  { brand: "paripesa", variantId: "everton_vs_liverpool" },
+  { brand: "paripesa", variantId: "paripesa_bonus" },
 ];
 
 export const AFFILIATE_BANNER_POOL: AffiliateBannerEntry[] = [

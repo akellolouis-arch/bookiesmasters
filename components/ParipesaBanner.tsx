@@ -13,16 +13,10 @@ interface BannerItem {
 
 const BANNERS: BannerItem[] = [
   {
-    id: "arsenal_vs_man_city",
-    title: "Arsenal vs Man City",
-    image: "/banners/paripesa/arsenal_vs_man_city_wide.jpg",
-    alt: "Paripesa Arsenal vs Man City Odds - Promo Code BKMS254",
-  },
-  {
-    id: "everton_vs_liverpool",
-    title: "Everton vs Liverpool",
-    image: "/banners/paripesa/everton_vs_liverpool_wide.jpg",
-    alt: "Paripesa Everton vs Liverpool Odds - Promo Code BKMS254",
+    id: "paripesa_bonus",
+    title: "Paripesa 1st Deposit Bonus - Promo Code BKMS254",
+    image: "/banners/paripesa/paripesa_bonus_slim.jpg",
+    alt: "Paripesa Sports & Casino 1st Deposit Bonus - Promo Code BKMS254",
   },
 ];
 
@@ -42,7 +36,6 @@ export default function ParipesaBanner({
       setSelectedBanner(pinnedBanner);
       return;
     }
-    // Randomly pick one of the 4 Paripesa banners on client mount when not pinned
     const randomIndex = Math.floor(Math.random() * BANNERS.length);
     setSelectedBanner(BANNERS[randomIndex]);
   }, [pinnedBanner]);
@@ -53,7 +46,7 @@ export default function ParipesaBanner({
         href={PARIPESA_AFFILIATE_URL}
         target="_blank"
         rel="noopener noreferrer sponsored"
-        className="group block relative overflow-hidden rounded-xl border border-gray-200/90 bg-slate-950 shadow-xs animate-pulse-subtle transition-all duration-300 max-w-2xl mx-auto cursor-pointer aspect-[1024/341]"
+        className="group block relative overflow-hidden rounded-xl border border-gray-200/90 bg-slate-950 shadow-xs animate-pulse-subtle transition-all duration-300 max-w-2xl mx-auto cursor-pointer aspect-[1024/148]"
         title="Paripesa Bonus with Promo Code BKMS254"
       >
         <div className="relative w-full h-full overflow-hidden">
@@ -61,9 +54,9 @@ export default function ParipesaBanner({
             src={selectedBanner.image}
             alt={selectedBanner.alt}
             width={1024}
-            height={341}
+            height={148}
             priority={false}
-            className="w-full h-full object-contain group-hover:scale-[1.015] transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-[1.015] transition-transform duration-300"
           />
         </div>
       </a>
