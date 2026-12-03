@@ -39,17 +39,17 @@ export default function MegapariBanner({ variantId }: { variantId?: string } = {
         href={MEGAPARI_AFFILIATE_URL}
         target="_blank"
         rel="noopener noreferrer sponsored"
-        className="block w-full h-[42px] sm:h-[46px] bg-gradient-to-r from-[#0e2644] via-[#0b2a58] to-[#1d3c5d] overflow-hidden cursor-pointer"
+        className="block w-full h-[38px] sm:h-[42px] bg-[#0b2a58] overflow-hidden cursor-pointer"
         title="Megapari 200% Welcome Bonus on the First Deposits"
       >
         <div className="relative w-full h-full overflow-hidden">
           <Image
             src={selectedBanner.image}
             alt={selectedBanner.alt}
-            width={1024}
-            height={148}
+            width={1200}
+            height={96}
             priority={false}
-            className="w-full h-full object-contain"
+            className="w-full h-full object-fill"
           />
         </div>
       </a>

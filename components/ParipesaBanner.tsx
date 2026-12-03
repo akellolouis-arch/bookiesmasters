@@ -46,17 +46,17 @@ export default function ParipesaBanner({
         href={PARIPESA_AFFILIATE_URL}
         target="_blank"
         rel="noopener noreferrer sponsored"
-        className="block w-full h-[42px] sm:h-[46px] bg-gradient-to-r from-[#1633a0] via-[#00349d] to-[#0346b8] overflow-hidden cursor-pointer"
+        className="block w-full h-[38px] sm:h-[42px] bg-[#00349d] overflow-hidden cursor-pointer"
         title="Paripesa Bonus with Promo Code BKMS254"
       >
         <div className="relative w-full h-full overflow-hidden">
           <Image
             src={selectedBanner.image}
             alt={selectedBanner.alt}
-            width={1024}
-            height={148}
+            width={1200}
+            height={96}
             priority={false}
-            className="w-full h-full object-contain"
+            className="w-full h-full object-fill"
           />
         </div>
       </a>
