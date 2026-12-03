@@ -6,6 +6,11 @@ import { Lock, Crown } from "lucide-react";
 import VipUpgradeModal from "@/components/VipUpgradeModal";
 import Loader from "@/components/Loader";
 import Footer from "@/components/Footer";
+import RandomAffiliateBanner, {
+  AffiliateBannerProvider,
+  buildAffiliatePlacementPlan,
+  useAffiliateDeck,
+} from "@/components/RandomAffiliateBanner";
 
 const KENYA_TZ = "Africa/Nairobi";
 
@@ -169,6 +174,15 @@ export default function VipPredictionsView({
     groupedByLeague[key].matches.push(fx);
   });
 
+  const bannerDeck = useAffiliateDeck(selectedDate);
+  const plan = buildAffiliatePlacementPlan(
+    fixtures.length,
+    bannerDeck,
+    Boolean(children)
+  );
+  const { topBanner, inlineByMatchNumber, preChildrenBanners, footerBanners } = plan;
+  let globalMatchIndex = 0;
+
   return (
     <div className="w-full">
       {/* Date Navigator Bar - Flush with zero top/bottom margin */}
@@ -212,7 +226,9 @@ export default function VipPredictionsView({
       </div>
 
       {/* Main Fixtures Container (exact homepage structure) */}
-      <div className="w-full md:max-w-2xl lg:max-w-2xl mx-auto sm:px-1 md:px-4 min-h-[50vh]">
+      <div className="w-full md:max-w-2xl lg:max-w-2xl mx-auto sm:px-1 md:px-4 min-h-[50vh] flex flex-col">
+        {topBanner && <RandomAffiliateBanner entry={topBanner} />}
+
         {/* Seamless Predictions Container - Preserves height during date shifts */}
         <div className={`transition-opacity duration-200 ${isFetching ? "opacity-35 pointer-events-none" : "opacity-100"}`}>
           {Object.keys(groupedByLeague).length === 0 ? (
@@ -249,6 +265,8 @@ export default function VipPredictionsView({
                 {/* Homepage Match Cards */}
                 <div className="flex flex-col">
                   {group.matches.map((fx) => {
+                    globalMatchIndex += 1;
+                    const inlineBanner = inlineByMatchNumber.get(globalMatchIndex);
                     const home = fx.fixture?.teams?.home;
                     const away = fx.fixture?.teams?.away;
                     const statusObj = fx.fixture?.fixture?.status;
@@ -288,10 +306,10 @@ export default function VipPredictionsView({
                     const isFixtureLocked = !isVip && isMatchTodayOrFuture;
 
                     return (
-                      <div
-                        key={fx.fixtureId}
-                        className="block bg-white border border-gray-200 rounded-none py-1 px-1.5 sm:py-1.5 sm:px-2 hover:border-gray-300 transition-all duration-300 flex flex-col text-inherit"
-                      >
+                      <React.Fragment key={fx.fixtureId}>
+                        <div
+                          className="block bg-white border border-gray-200 rounded-none py-1 px-1.5 sm:py-1.5 sm:px-2 hover:border-gray-300 transition-all duration-300 flex flex-col text-inherit"
+                        >
                         {/* Matchup Header */}
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full mb-1 gap-1">
                           {/* HOME TEAM */}
@@ -377,6 +395,8 @@ export default function VipPredictionsView({
                           </div>
                         </div>
                       </div>
+                      {inlineBanner && <RandomAffiliateBanner entry={inlineBanner} />}
+                    </React.Fragment>
                     );
                   })}
                 </div>
@@ -385,9 +405,28 @@ export default function VipPredictionsView({
           )}
         </div>
 
+        {preChildrenBanners.map((banner, idx) => (
+          <RandomAffiliateBanner
+            key={`pre-children-${banner.brand}-${banner.variantId}-${idx}`}
+            entry={banner}
+          />
+        ))}
+
         {/* Children (Top Trends) & Footer rendered in exact homepage container flow */}
-        {children}
-        <Footer />
+        {children && (
+          <AffiliateBannerProvider plan={plan}>
+            {children}
+          </AffiliateBannerProvider>
+        )}
+        <div className="mt-auto">
+          {footerBanners.map((banner, idx) => (
+            <RandomAffiliateBanner
+              key={`footer-${banner.brand}-${banner.variantId}-${idx}`}
+              entry={banner}
+            />
+          ))}
+          <Footer />
+        </div>
       </div>
 
       {/* VIP Upgrade Modal */}

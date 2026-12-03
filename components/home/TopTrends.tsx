@@ -1,8 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import MatchIntroduction from "@/components/fixture-details/MatchIntroduction";
-import MegapariBanner from "@/components/MegapariBanner";
-import MelbetBanner from "@/components/MelbetBanner";
+import { AffiliateSlotBanner } from "@/components/RandomAffiliateBanner";
 
 interface Team {
   id: number;
@@ -53,17 +52,37 @@ async function fetchTrends(): Promise<FixtureTrend[]> {
   }
 }
 
-export default async function TopTrends({ showBanners = true }: { showBanners?: boolean } = {}) {
+export default async function TopTrends({
+  showBanners = true,
+  showTopBanner,
+  showMiddleBanner,
+}: {
+  showBanners?: boolean;
+  showTopBanner?: boolean;
+  showMiddleBanner?: boolean;
+} = {}) {
+  const effectiveTop = showTopBanner ?? showBanners;
+  const effectiveMiddle = showMiddleBanner ?? showBanners;
   const trends = await fetchTrends();
   const middleIndex = trends ? Math.floor(trends.length / 2) : 0;
 
   return (
     <div className="w-full md:max-w-2xl lg:max-w-2xl mx-auto px-0 mt-2 mb-0">
-      {/* Melbet Banner just above Top Trends section */}
-      {showBanners && <MelbetBanner />}
+      {/* Optional top banner above Top Trends */}
+      {effectiveTop && (
+        <AffiliateSlotBanner
+          slot="trends-top"
+          fallback={{ brand: "melbet", variantId: "melbet_bonus_100" }}
+        />
+      )}
 
       {(!trends || trends.length === 0) ? (
-        showBanners ? <MegapariBanner /> : null
+        effectiveTop ? (
+          <AffiliateSlotBanner
+            slot="trends-middle"
+            fallback={{ brand: "megapari", variantId: "megapari_yamal" }}
+          />
+        ) : null
       ) : (
         <>
           {/* Title */}
@@ -82,10 +101,12 @@ export default async function TopTrends({ showBanners = true }: { showBanners?: 
           
           return (
             <React.Fragment key={match.fixtureId}>
-              {showBanners && index === middleIndex && (
-                <div className="py-2.5">
-                  <MegapariBanner />
-                </div>
+              {effectiveMiddle && index === middleIndex && (
+                <AffiliateSlotBanner
+                  slot="trends-middle"
+                  fallback={{ brand: "megapari", variantId: "megapari_yamal" }}
+                  className="py-1"
+                />
               )}
               <div
                 className="bg-white border border-gray-200 rounded-none p-1.5 sm:p-2 hover:border-gray-300 transition-all duration-300"

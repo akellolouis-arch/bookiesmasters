@@ -10,6 +10,7 @@ import OneXBetBanner from "@/components/OneXBetBanner";
 import BottomNavTabs from "@/components/BottomNavTabs";
 import RandomAffiliateBanner, {
   AffiliateBannerEntry,
+  AffiliateBannerProvider,
   buildAffiliatePlacementPlan,
   selectUniqueAffiliateBanners,
 } from "@/components/RandomAffiliateBanner";
@@ -167,8 +168,12 @@ export default function PredictionsList({
     setBannerDeck(selectUniqueAffiliateBanners(totalMatchesCount, true));
   }, [selectedDate, totalMatchesCount]);
 
-  const { inlineByMatchNumber, preChildrenBanners, footerBanners } =
-    buildAffiliatePlacementPlan(totalMatchesCount, bannerDeck, Boolean(children));
+  const plan = buildAffiliatePlacementPlan(
+    totalMatchesCount,
+    bannerDeck,
+    Boolean(children)
+  );
+  const { topBanner, inlineByMatchNumber, preChildrenBanners, footerBanners } = plan;
 
   return (
     <div className="w-full">
@@ -182,7 +187,9 @@ export default function PredictionsList({
       <BottomNavTabs />
 
       {/* Main Predictions Layout Container */}
-      <div className="w-full md:max-w-2xl lg:max-w-2xl mx-auto sm:px-1 md:px-4 min-h-[50vh]">
+      <div className="w-full md:max-w-2xl lg:max-w-2xl mx-auto sm:px-1 md:px-4 min-h-[50vh] flex flex-col">
+        {topBanner && <RandomAffiliateBanner entry={topBanner} />}
+
         {/* Smooth Fade & Pop Predictions Container */}
         <div className={`transition-opacity duration-200 ${isFetching ? "opacity-35 pointer-events-none" : "opacity-100"}`}>
           {(!safeData || safeData.length === 0) ? (
@@ -255,11 +262,17 @@ export default function PredictionsList({
         ))}
 
         {/* Top Trends & Footer rendered in exact flow container */}
-        {children}
-        {footerBanners.map((banner, idx) => (
-          <RandomAffiliateBanner key={`footer-${banner.brand}-${banner.variantId}-${idx}`} entry={banner} />
-        ))}
-        <Footer />
+        {children && (
+          <AffiliateBannerProvider plan={plan}>
+            {children}
+          </AffiliateBannerProvider>
+        )}
+        <div className="mt-auto">
+          {footerBanners.map((banner, idx) => (
+            <RandomAffiliateBanner key={`footer-${banner.brand}-${banner.variantId}-${idx}`} entry={banner} />
+          ))}
+          <Footer />
+        </div>
       </div>
     </div>
   );

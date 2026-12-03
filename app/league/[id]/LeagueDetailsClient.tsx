@@ -7,6 +7,7 @@ import Standings from "@/components/fixture-details/Standings";
 import LeagueTopScorers, { ScorerItem } from "@/components/league/LeagueTopScorers";
 import LeagueMatchesList, { LeagueMatchItem } from "@/components/league/LeagueMatchesList";
 import Footer from "@/components/Footer";
+import RandomAffiliateBanner, { useAffiliateDeck } from "@/components/RandomAffiliateBanner";
 
 export interface LeagueDetailsData {
     league: {
@@ -35,6 +36,7 @@ const LeagueDetailsClient: React.FC<LeagueDetailsClientProps> = ({ data }) => {
     });
 
     const league = data.league;
+    const bannerDeck = useAffiliateDeck(league.id);
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col justify-between">
@@ -49,6 +51,12 @@ const LeagueDetailsClient: React.FC<LeagueDetailsClientProps> = ({ data }) => {
                         <span>Back to Fixtures</span>
                     </Link>
                 </div>
+
+                {bannerDeck[0] && (
+                    <div className="max-w-2xl mx-auto w-full mb-2">
+                        <RandomAffiliateBanner entry={bannerDeck[0]} />
+                    </div>
+                )}
 
                 {/* League Hero Banner */}
                 <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 shadow-xs mb-4">
@@ -138,26 +146,33 @@ const LeagueDetailsClient: React.FC<LeagueDetailsClientProps> = ({ data }) => {
                 <div className="w-full">
                     {/* TAB 1: TABLE */}
                     {activeTab === "table" && (
-                        <div className="bg-white rounded-xl shadow-xs p-3 sm:p-4 border border-gray-200 animate-in fade-in duration-300">
-                            {data.standings && data.standings.length > 0 ? (
-                                <Standings
-                                    standings={data.standings}
-                                    defaultShowAll={true}
-                                />
-                            ) : (
-                                <div className="text-center py-12 px-4">
-                                    <div className="w-12 h-12 mx-auto rounded-full bg-teal-50 flex items-center justify-center mb-3">
-                                        <Trophy className="w-6 h-6 text-teal-600" />
-                                    </div>
-                                    <h4 className="text-sm font-bold text-gray-800 mb-1">
-                                        Standings Unavailable
-                                    </h4>
-                                    <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                                        League standings are not applicable or currently unavailable for this competition.
-                                    </p>
+                        <>
+                            {bannerDeck[1] && (
+                                <div className="max-w-2xl mx-auto w-full mb-2">
+                                    <RandomAffiliateBanner entry={bannerDeck[1]} />
                                 </div>
                             )}
-                        </div>
+                            <div className="bg-white rounded-xl shadow-xs p-3 sm:p-4 border border-gray-200 animate-in fade-in duration-300">
+                                {data.standings && data.standings.length > 0 ? (
+                                    <Standings
+                                        standings={data.standings}
+                                        defaultShowAll={true}
+                                    />
+                                ) : (
+                                    <div className="text-center py-12 px-4">
+                                        <div className="w-12 h-12 mx-auto rounded-full bg-teal-50 flex items-center justify-center mb-3">
+                                            <Trophy className="w-6 h-6 text-teal-600" />
+                                        </div>
+                                        <h4 className="text-sm font-bold text-gray-800 mb-1">
+                                            Standings Unavailable
+                                        </h4>
+                                        <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                                            League standings are not applicable or currently unavailable for this competition.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </>
                     )}
 
                     {/* TAB 2: MATCHES */}
@@ -166,20 +181,34 @@ const LeagueDetailsClient: React.FC<LeagueDetailsClientProps> = ({ data }) => {
                             <LeagueMatchesList
                                 upcoming={data.upcomingFixtures || []}
                                 results={data.recentResults || []}
+                                middleBanner={bannerDeck[1]}
                             />
                         </div>
                     )}
 
                     {/* TAB 3: TOP SCORERS */}
                     {activeTab === "scorers" && (
-                        <div className="bg-white rounded-xl shadow-xs p-3 sm:p-4 border border-gray-200 animate-in fade-in duration-300">
-                            <LeagueTopScorers scorers={data.topScorers || []} />
-                        </div>
+                        <>
+                            {bannerDeck[1] && (
+                                <div className="max-w-2xl mx-auto w-full mb-2">
+                                    <RandomAffiliateBanner entry={bannerDeck[1]} />
+                                </div>
+                            )}
+                            <div className="bg-white rounded-xl shadow-xs p-3 sm:p-4 border border-gray-200 animate-in fade-in duration-300">
+                                <LeagueTopScorers scorers={data.topScorers || []} />
+                            </div>
+                        </>
                     )}
                 </div>
             </div>
 
-            <div className="mt-8">
+            {bannerDeck[2] && (
+                <div className="max-w-2xl mx-auto w-full px-2 sm:px-4 mt-4">
+                    <RandomAffiliateBanner entry={bannerDeck[2]} />
+                </div>
+            )}
+
+            <div className="mt-4">
                 <Footer />
             </div>
         </div>

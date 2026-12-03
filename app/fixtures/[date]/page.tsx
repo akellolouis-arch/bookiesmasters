@@ -82,7 +82,7 @@ export default async function FixturesPage({
     <Suspense fallback={null}>
       <FixturesList initialData={initialData} initialDate={date}>
         <Suspense fallback={<div className="h-20 w-full" />}>
-          <TopTrends showBanners={false} />
+          <TopTrends showTopBanner={false} showMiddleBanner={true} />
         </Suspense>
       </FixturesList>
     </Suspense>
