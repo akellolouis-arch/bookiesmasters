@@ -9,10 +9,9 @@ import DateNavigator from "@/components/DateNavigator";
 import OneXBetBanner from "@/components/OneXBetBanner";
 import BottomNavTabs from "@/components/BottomNavTabs";
 import RandomAffiliateBanner, {
-  AffiliateBannerEntry,
   AffiliateBannerProvider,
   buildAffiliatePlacementPlan,
-  selectUniqueAffiliateBanners,
+  useAffiliateDeck,
 } from "@/components/RandomAffiliateBanner";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
@@ -72,14 +71,7 @@ export default function PredictionsList({
   const [fixtures, setFixtures] = useState<LeagueGroup[]>(initialData);
   const [isFetching, setIsFetching] = useState(false);
   const isFirstRender = useRef(true);
-
-  const initialMatchCount = initialData.reduce(
-    (acc, league) => acc + (league.matches?.length || 0),
-    0
-  );
-  const [bannerDeck, setBannerDeck] = useState<AffiliateBannerEntry[]>(() =>
-    selectUniqueAffiliateBanners(initialMatchCount, false)
-  );
+  const bannerDeck = useAffiliateDeck(selectedDate);
 
   // Sync back/forward browser navigation buttons
   useEffect(() => {
@@ -163,10 +155,6 @@ export default function PredictionsList({
     (acc, league) => acc + (league.matches?.length || 0),
     0
   );
-
-  useEffect(() => {
-    setBannerDeck(selectUniqueAffiliateBanners(totalMatchesCount, true));
-  }, [selectedDate, totalMatchesCount]);
 
   const plan = buildAffiliatePlacementPlan(
     totalMatchesCount,

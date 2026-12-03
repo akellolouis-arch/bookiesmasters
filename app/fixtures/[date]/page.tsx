@@ -1,5 +1,9 @@
 import FixturesList from "@/components/fixtures/FixturesList";
 import TopTrends from "@/components/home/TopTrends";
+import {
+  buildAffiliatePlacementPlan,
+  selectUniqueAffiliateBanners,
+} from "@/lib/affiliateBannerPlan";
 import { getFixturesGroupedByLeague } from "@/backend/services/fixtureCardService";
 import dbConnect from "@/lib/mongoose";
 import { Suspense } from "react";
@@ -78,11 +82,25 @@ export default async function FixturesPage({
       .filter((league: any) => league.matches.length > 0);
   }
 
+  const initialMatchCount = initialData.reduce(
+    (acc: number, league: any) => acc + (league.matches?.length || 0),
+    0
+  );
+  const initialPlan = buildAffiliatePlacementPlan(
+    initialMatchCount,
+    selectUniqueAffiliateBanners(date),
+    true
+  );
+
   return (
     <Suspense fallback={null}>
       <FixturesList initialData={initialData} initialDate={date}>
         <Suspense fallback={<div className="h-20 w-full" />}>
-          <TopTrends showTopBanner={false} showMiddleBanner={true} />
+          <TopTrends
+            showTopBanner={false}
+            showMiddleBanner={true}
+            middleBanner={initialPlan.trendsMiddleBanner}
+          />
         </Suspense>
       </FixturesList>
     </Suspense>

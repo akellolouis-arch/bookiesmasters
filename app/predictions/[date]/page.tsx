@@ -1,5 +1,9 @@
 import PredictionsList from "./predictionList";
 import TopTrends from "@/components/home/TopTrends";
+import {
+  buildAffiliatePlacementPlan,
+  selectUniqueAffiliateBanners,
+} from "@/lib/affiliateBannerPlan";
 import { Suspense } from "react";
 
 export const revalidate = 60; // Cache predictions for 60 seconds at Edge
@@ -68,10 +72,24 @@ export default async function PredictionsPage({
     console.error("❌ Error fetching fixtures in Server Component:", error);
   }
 
+  const initialMatchCount = initialData.reduce(
+    (acc, league) => acc + (league.matches?.length || 0),
+    0
+  );
+  const initialPlan = buildAffiliatePlacementPlan(
+    initialMatchCount,
+    selectUniqueAffiliateBanners(date),
+    true
+  );
+
   return (
     <PredictionsList initialData={initialData} initialDate={date}>
       <Suspense fallback={<div className="h-20 w-full" />}>
-        <TopTrends showTopBanner={false} showMiddleBanner={true} />
+        <TopTrends
+          showTopBanner={false}
+          showMiddleBanner={true}
+          middleBanner={initialPlan.trendsMiddleBanner}
+        />
       </Suspense>
     </PredictionsList>
   );

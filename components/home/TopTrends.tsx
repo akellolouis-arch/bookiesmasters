@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import MatchIntroduction from "@/components/fixture-details/MatchIntroduction";
 import { AffiliateSlotBanner } from "@/components/RandomAffiliateBanner";
+import type { AffiliateBannerEntry } from "@/lib/affiliateBannerPlan";
 
 interface Team {
   id: number;
@@ -56,13 +57,19 @@ export default async function TopTrends({
   showBanners = true,
   showTopBanner,
   showMiddleBanner,
+  middleBanner,
 }: {
   showBanners?: boolean;
   showTopBanner?: boolean;
   showMiddleBanner?: boolean;
+  middleBanner?: AffiliateBannerEntry | null;
 } = {}) {
   const effectiveTop = showTopBanner ?? showBanners;
   const effectiveMiddle = showMiddleBanner ?? showBanners;
+  const middleFallback =
+    middleBanner !== undefined
+      ? middleBanner
+      : { brand: "megapari" as const, variantId: "megapari_yamal" };
   const trends = await fetchTrends();
   const middleIndex = trends ? Math.floor(trends.length / 2) : 0;
 
@@ -80,7 +87,7 @@ export default async function TopTrends({
         effectiveTop ? (
           <AffiliateSlotBanner
             slot="trends-middle"
-            fallback={{ brand: "megapari", variantId: "megapari_yamal" }}
+            fallback={middleFallback}
           />
         ) : null
       ) : (
@@ -104,7 +111,7 @@ export default async function TopTrends({
               {effectiveMiddle && index === middleIndex && (
                 <AffiliateSlotBanner
                   slot="trends-middle"
-                  fallback={{ brand: "megapari", variantId: "megapari_yamal" }}
+                  fallback={middleFallback}
                   className="py-1"
                 />
               )}

@@ -52,6 +52,7 @@ export default async function VIPPage() {
   if (!isVIP && !isAdmin) {
     return (
       <AffiliateDistributedSections
+        seedKey="vip-locked"
         className="w-full max-w-2xl mx-auto px-4 py-8 flex flex-col min-h-[70vh] justify-between"
         bannerContainerClassName="w-full"
         preFooterClassName="w-full mt-6"
@@ -210,6 +211,7 @@ export default async function VIPPage() {
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-8">
       <AffiliateDistributedSections
+        seedKey="vip-tips"
         sectionsClassName="space-y-6"
         bannerContainerClassName="w-full max-w-2xl mx-auto"
         preFooterClassName="w-full max-w-2xl mx-auto mt-6"

@@ -12,6 +12,10 @@ import VipPredictionsView from "@/components/vip/VipPredictionsView";
 import TopTrends from "@/components/home/TopTrends";
 import Footer from "@/components/Footer";
 import { AffiliateDistributedSections } from "@/components/RandomAffiliateBanner";
+import {
+  buildAffiliatePlacementPlan,
+  selectUniqueAffiliateBanners,
+} from "@/lib/affiliateBannerPlan";
 
 export const metadata = {
   title: "VIP Predictions | BookiesMasters",
@@ -93,6 +97,12 @@ export default async function ProPage() {
       console.error("⚠️ Pro page Mongo query error for initial VIP fixtures:", err);
     }
 
+    const vipInitialPlan = buildAffiliatePlacementPlan(
+      initialFixtures.length,
+      selectUniqueAffiliateBanners(todayYmd),
+      true
+    );
+
     return (
       <div className="w-full min-h-screen flex flex-col justify-between">
         <div className="w-full">
@@ -105,7 +115,11 @@ export default async function ProPage() {
             initialFixtures={initialFixtures}
             initialDate={todayYmd}
           >
-            <TopTrends showTopBanner={false} showMiddleBanner={true} />
+            <TopTrends
+              showTopBanner={false}
+              showMiddleBanner={true}
+              middleBanner={vipInitialPlan.trendsMiddleBanner}
+            />
           </VipPredictionsView>
         </div>
       </div>
@@ -244,6 +258,7 @@ export default async function ProPage() {
 
   return (
     <AffiliateDistributedSections
+      seedKey="pro-checkout"
       className="w-full min-h-screen flex flex-col justify-between"
       bannerContainerClassName="w-full max-w-2xl mx-auto px-4"
       preFooterClassName="w-full max-w-2xl mx-auto px-4 mt-auto"

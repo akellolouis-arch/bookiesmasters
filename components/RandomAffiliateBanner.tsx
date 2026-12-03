@@ -1,167 +1,62 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import ParipesaBanner from "@/components/ParipesaBanner";
 import MegapariBanner from "@/components/MegapariBanner";
 import MelbetBanner from "@/components/MelbetBanner";
+import {
+  AFFILIATE_BANNER_POOL,
+  buildAffiliatePlacementPlan,
+  buildSectionBannerPlacement,
+  selectUniqueAffiliateBanners,
+} from "@/lib/affiliateBannerPlan";
+import type {
+  AffiliateBannerEntry,
+  AffiliateBrand,
+  AffiliatePlacementPlan,
+  SectionPlacement,
+} from "@/lib/affiliateBannerPlan";
 
-export type AffiliateBrand = "paripesa" | "megapari" | "melbet";
-
-export type AffiliateBannerEntry =
-  | { brand: "paripesa"; variantId: string }
-  | { brand: "megapari"; variantId: string }
-  | { brand: "melbet"; variantId: "melbet_bonus_100" };
-
-const MELBET_BANNERS: AffiliateBannerEntry[] = [
-  { brand: "melbet", variantId: "melbet_bonus_100" },
-];
-
-const MEGAPARI_BANNERS: AffiliateBannerEntry[] = [
-  { brand: "megapari", variantId: "megapari_yamal" },
-];
-
-const PARIPESA_BANNERS: AffiliateBannerEntry[] = [
-  { brand: "paripesa", variantId: "paripesa_bonus" },
-];
-
-export const AFFILIATE_BANNER_POOL: AffiliateBannerEntry[] = [
-  ...PARIPESA_BANNERS,
-  ...MEGAPARI_BANNERS,
-  ...MELBET_BANNERS,
-];
-
-function shuffleArray<T>(items: readonly T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+export {
+  AFFILIATE_BANNER_POOL,
+  buildAffiliatePlacementPlan,
+  buildSectionBannerPlacement,
+  selectUniqueAffiliateBanners,
+};
+export type {
+  AffiliateBannerEntry,
+  AffiliateBrand,
+  AffiliatePlacementPlan,
+  SectionPlacement,
+};
 
 /**
- * Selects a deduplicated set of affiliate banners guaranteeing all three brands
- * (Paripesa, Megapari, Melbet). Deterministic when `randomize` is false (SSR-safe).
+ * Deterministic SSR-safe hook returning a unique 3-brand deck rotated by `seedKey`.
  */
-export function selectUniqueAffiliateBanners(
-  _totalMatches = 0,
-  randomize = true
-): AffiliateBannerEntry[] {
-  const melbet = randomize ? shuffleArray(MELBET_BANNERS) : [...MELBET_BANNERS];
-  const megapari = randomize ? shuffleArray(MEGAPARI_BANNERS) : [...MEGAPARI_BANNERS];
-  const paripesa = randomize ? shuffleArray(PARIPESA_BANNERS) : [...PARIPESA_BANNERS];
-
-  const guaranteed: AffiliateBannerEntry[] = [paripesa[0], melbet[0], megapari[0]];
-  return randomize ? shuffleArray(guaranteed) : guaranteed;
+export function useAffiliateDeck(seedKey: string | number = "default"): AffiliateBannerEntry[] {
+  return useMemo(() => selectUniqueAffiliateBanners(seedKey), [seedKey]);
 }
 
-/**
- * Hydration-safe hook that yields an array containing Paripesa, Melbet, and Megapari,
- * rendered deterministically on SSR and shuffled on mount / key changes.
- */
-export function useAffiliateDeck(resetKey?: string | number): AffiliateBannerEntry[] {
-  const [deck, setDeck] = useState<AffiliateBannerEntry[]>(() =>
-    selectUniqueAffiliateBanners(0, false)
-  );
+// External pub/sub store so streamed <Suspense> Server Component slots (e.g. TopTrends)
+// stay synchronized even when parent client state changes after date navigation or search.
+let liveSyncedPlan: AffiliatePlacementPlan | null = null;
+const planListeners = new Set<() => void>();
 
-  useEffect(() => {
-    setDeck(selectUniqueAffiliateBanners(0, true));
-  }, [resetKey]);
-
-  return deck;
-}
-
-export interface AffiliatePlacementPlan {
-  topBanner: AffiliateBannerEntry | null;
-  inlineByMatchNumber: Map<number, AffiliateBannerEntry>;
-  preChildrenBanners: AffiliateBannerEntry[];
-  trendsTopBanner: AffiliateBannerEntry | null;
-  trendsMiddleBanner: AffiliateBannerEntry | null;
-  footerBanners: AffiliateBannerEntry[];
-}
-
-/**
- * Distributes Paripesa, Melbet, and Megapari evenly across the entire page
- * (matches, empty states, and TopTrends children) while guaranteeing:
- * 1) No two adjacent banners share the same spot or brand.
- * 2) All 3 brands appear on every page.
- * 3) Exactly 1 banner always renders directly before <Footer />.
- */
-export function buildAffiliatePlacementPlan(
-  totalMatches: number,
-  deck: AffiliateBannerEntry[],
-  hasChildren: boolean
-): AffiliatePlacementPlan {
-  const inlineByMatchNumber = new Map<number, AffiliateBannerEntry>();
-  const preChildrenBanners: AffiliateBannerEntry[] = [];
-  let topBanner: AffiliateBannerEntry | null = null;
-  let trendsMiddleBanner: AffiliateBannerEntry | null = null;
-  let footerBanners: AffiliateBannerEntry[] = [];
-
-  if (!deck || deck.length === 0) {
-    return {
-      topBanner,
-      inlineByMatchNumber,
-      preChildrenBanners,
-      trendsTopBanner: null,
-      trendsMiddleBanner,
-      footerBanners,
-    };
-  }
-
-  if (hasChildren) {
-    if (totalMatches === 0) {
-      preChildrenBanners.push(deck[0]);
-      if (deck[1]) trendsMiddleBanner = deck[1];
-      if (deck[2]) footerBanners = [deck[2]];
-    } else if (totalMatches <= 24) {
-      inlineByMatchNumber.set(Math.ceil(totalMatches / 2), deck[0]);
-      if (deck[1]) trendsMiddleBanner = deck[1];
-      if (deck[2]) footerBanners = [deck[2]];
-    } else {
-      inlineByMatchNumber.set(Math.ceil(totalMatches / 2), deck[0]);
-      if (deck[1]) preChildrenBanners.push(deck[1]);
-      if (deck[2]) footerBanners = [deck[2]];
-    }
-
-    return {
-      topBanner,
-      inlineByMatchNumber,
-      preChildrenBanners,
-      trendsTopBanner: null,
-      trendsMiddleBanner,
-      footerBanners,
-    };
-  }
-
-  // Without children (e.g., /live or /fixtures/live): show each banner at most once
-  if (totalMatches === 0) {
-    topBanner = deck[0];
-    if (deck[1]) preChildrenBanners.push(deck[1]);
-    if (deck[2]) footerBanners = [deck[2]];
-  } else if (totalMatches === 1 || totalMatches === 2) {
-    topBanner = deck[0];
-    if (deck[1]) inlineByMatchNumber.set(1, deck[1]);
-    if (deck[2]) footerBanners = [deck[2]];
-  } else {
-    const inlineCount = Math.min(totalMatches - 1, Math.max(0, deck.length - 1));
-    for (let k = 1; k <= inlineCount; k++) {
-      const targetMatchNum = Math.round((k * totalMatches) / (inlineCount + 1));
-      inlineByMatchNumber.set(targetMatchNum, deck[k - 1]);
-    }
-    if (deck[inlineCount]) {
-      footerBanners = [deck[inlineCount]];
-    }
-  }
-
-  return {
-    topBanner,
-    inlineByMatchNumber,
-    preChildrenBanners,
-    trendsTopBanner: null,
-    trendsMiddleBanner,
-    footerBanners,
+function subscribeLivePlan(listener: () => void) {
+  planListeners.add(listener);
+  return () => {
+    planListeners.delete(listener);
   };
+}
+
+function getLivePlanSnapshot(): AffiliatePlacementPlan | null {
+  return liveSyncedPlan;
 }
 
 const AffiliateBannerContext = createContext<AffiliatePlacementPlan | null>(null);
@@ -173,6 +68,15 @@ export function AffiliateBannerProvider({
   plan: AffiliatePlacementPlan;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    liveSyncedPlan = plan;
+    planListeners.forEach((l) => l());
+    return () => {
+      liveSyncedPlan = null;
+      planListeners.forEach((l) => l());
+    };
+  }, [plan]);
+
   return (
     <AffiliateBannerContext.Provider value={plan}>
       {children}
@@ -186,18 +90,24 @@ export function AffiliateBannerProvider({
  */
 export function AffiliateSlotBanner({
   slot,
-  fallback,
+  fallback = null,
   className,
 }: {
   slot: "trends-top" | "trends-middle";
-  fallback: AffiliateBannerEntry;
+  fallback?: AffiliateBannerEntry | null;
   className?: string;
 }) {
-  const plan = useContext(AffiliateBannerContext);
-  const entry = plan
+  const contextPlan = useContext(AffiliateBannerContext);
+  const syncedPlan = useSyncExternalStore(
+    subscribeLivePlan,
+    getLivePlanSnapshot,
+    () => null
+  );
+  const activePlan = syncedPlan ?? contextPlan;
+  const entry = activePlan
     ? slot === "trends-top"
-      ? plan.trendsTopBanner
-      : plan.trendsMiddleBanner
+      ? activePlan.trendsTopBanner
+      : activePlan.trendsMiddleBanner
     : fallback;
 
   if (!entry) return null;
@@ -209,49 +119,6 @@ export function AffiliateSlotBanner({
   );
 }
 
-export interface SectionPlacement {
-  topBanner: AffiliateBannerEntry | null;
-  afterSection: Map<number, AffiliateBannerEntry>;
-  footerBanner: AffiliateBannerEntry | null;
-}
-
-/**
- * Computes evenly spaced banner positions for a list of N content sections
- * plus a guaranteed banner immediately before <Footer />.
- */
-export function buildSectionBannerPlacement(
-  sectionCount: number,
-  deck: AffiliateBannerEntry[]
-): SectionPlacement {
-  const afterSection = new Map<number, AffiliateBannerEntry>();
-  if (!deck || deck.length === 0) {
-    return { topBanner: null, afterSection, footerBanner: null };
-  }
-
-  const footerBanner = deck[deck.length - 1];
-
-  if (sectionCount >= 3) {
-    const idx0 = Math.floor((sectionCount - 1) / 3);
-    const idx1 = Math.floor((2 * (sectionCount - 1)) / 3);
-    afterSection.set(idx0, deck[0]);
-    if (deck.length > 1 && idx1 !== idx0 && idx1 < sectionCount - 1) {
-      afterSection.set(idx1, deck[1]);
-    }
-    return { topBanner: null, afterSection, footerBanner };
-  }
-
-  if (sectionCount === 2) {
-    afterSection.set(0, deck[1 % deck.length]);
-    return { topBanner: deck[0], afterSection, footerBanner };
-  }
-
-  if (sectionCount === 1) {
-    return { topBanner: deck[0], afterSection, footerBanner };
-  }
-
-  return { topBanner: null, afterSection, footerBanner };
-}
-
 /**
  * Wraps an ordered list of non-empty content sections, evenly interleaving
  * Paripesa, Melbet, and Megapari across the whole page and placing one
@@ -259,6 +126,7 @@ export function buildSectionBannerPlacement(
  */
 export function AffiliateDistributedSections({
   sections,
+  seedKey = "default",
   className = "",
   sectionsClassName = "",
   bannerContainerClassName = "w-full",
@@ -266,13 +134,14 @@ export function AffiliateDistributedSections({
   footer,
 }: {
   sections: React.ReactNode[];
+  seedKey?: string | number;
   className?: string;
   sectionsClassName?: string;
   bannerContainerClassName?: string;
   preFooterClassName?: string;
   footer?: React.ReactNode;
 }) {
-  const deck = useAffiliateDeck();
+  const deck = useAffiliateDeck(seedKey);
   const validSections = sections.filter(
     (s) => s !== null && s !== undefined && s !== false
   );

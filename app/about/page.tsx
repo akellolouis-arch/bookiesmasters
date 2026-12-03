@@ -22,6 +22,7 @@ export default function AboutPage() {
 
     return (
         <AffiliateDistributedSections
+            seedKey="about"
             className="w-full md:max-w-2xl lg:max-w-2xl mx-auto px-1 sm:px-4 md:px-4 pt-2 pb-4 font-sans text-gray-700"
             sectionsClassName="space-y-3"
             preFooterClassName="w-full mt-6"
