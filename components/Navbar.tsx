@@ -25,7 +25,7 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-2 py-0 md:px-8 flex h-[60px] items-center gap-2">
           <Link
             href="/"
-            className="relative z-10 flex min-h-[17px] min-w-[120px] max-w-[min(260px,72vw)] shrink-0 items-center"
+            className="relative z-10 flex min-h-[17px] min-w-0 max-w-[min(240px,62vw)] shrink items-center overflow-hidden"
           >
             <Image
               src={logo}

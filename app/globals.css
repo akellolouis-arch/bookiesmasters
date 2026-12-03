@@ -24,6 +24,12 @@
 /* --------
    Base Styles (Safe)
    -------- */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   /* ❗ We removed the background override so Tailwind can control it */
   color: var(--foreground);

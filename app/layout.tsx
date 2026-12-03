@@ -53,7 +53,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${montserrat.variable} antialiased bg-gray-50 flex flex-col min-h-screen`}
+        className={`${montserrat.variable} antialiased bg-gray-50 flex flex-col min-h-screen w-full max-w-full overflow-x-clip`}
       >
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-N2MSB811W7"
@@ -113,7 +113,7 @@ export default function RootLayout({
 
         <Providers>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 w-full min-w-0 overflow-x-clip">{children}</main>
         </Providers>
       </body>
     </html>

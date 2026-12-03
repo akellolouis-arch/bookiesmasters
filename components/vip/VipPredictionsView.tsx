@@ -172,7 +172,7 @@ export default function VipPredictionsView({
   return (
     <div className="w-full">
       {/* Date Navigator Bar - Flush with zero top/bottom margin */}
-      <div className="max-w-[100vw] bg-gray-50 border-b border-gray-200 mx-auto">
+      <div className="w-full max-w-full overflow-x-hidden bg-gray-50 border-b border-gray-200 mx-auto">
         <div className="max-w-3xl mx-auto w-full">
           <div className="flex items-stretch w-full h-8 overflow-hidden bg-gray-50 divide-x divide-white/5 shadow-xs">
             <div className="flex-1 min-w-0 overflow-x-auto flex items-stretch scrollbar-hide no-scrollbar divide-x divide-white/5">

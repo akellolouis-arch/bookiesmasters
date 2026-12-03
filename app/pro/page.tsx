@@ -167,7 +167,7 @@ export default async function ProPage() {
         </div>
 
         {winningTips.length > 0 && (
-          <div className="mb-8 w-[100vw] relative left-1/2 -translate-x-1/2">
+          <div className="mb-8 w-full max-w-full overflow-x-hidden">
             <h2 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-1.5 justify-center">
               <CheckCircle2 className="w-5 h-5 text-teal-500" /> 
               Recent VIP Winning Betslips
