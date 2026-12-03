@@ -112,23 +112,16 @@ export function buildAffiliatePlacementPlan(
   if (hasChildren) {
     if (totalMatches === 0) {
       preChildrenBanners.push(deck[0]);
-      trendsMiddleBanner = deck[1 % deck.length];
-      footerBanners = [deck[2 % deck.length]];
-    } else if (totalMatches <= 10) {
+      if (deck[1]) trendsMiddleBanner = deck[1];
+      if (deck[2]) footerBanners = [deck[2]];
+    } else if (totalMatches <= 24) {
       inlineByMatchNumber.set(Math.ceil(totalMatches / 2), deck[0]);
-      trendsMiddleBanner = deck[1 % deck.length];
-      footerBanners = [deck[2 % deck.length]];
+      if (deck[1]) trendsMiddleBanner = deck[1];
+      if (deck[2]) footerBanners = [deck[2]];
     } else {
-      const inlineCount = Math.min(
-        totalMatches - 1,
-        Math.max(2, Math.floor(totalMatches / 9))
-      );
-      for (let k = 1; k <= inlineCount; k++) {
-        const targetMatchNum = Math.round((k * totalMatches) / (inlineCount + 1));
-        inlineByMatchNumber.set(targetMatchNum, deck[(k - 1) % deck.length]);
-      }
-      trendsMiddleBanner = deck[inlineCount % deck.length];
-      footerBanners = [deck[(inlineCount + 1) % deck.length]];
+      inlineByMatchNumber.set(Math.ceil(totalMatches / 2), deck[0]);
+      if (deck[1]) preChildrenBanners.push(deck[1]);
+      if (deck[2]) footerBanners = [deck[2]];
     }
 
     return {
@@ -141,25 +134,24 @@ export function buildAffiliatePlacementPlan(
     };
   }
 
-  // Without children (e.g., /live or /fixtures/live)
+  // Without children (e.g., /live or /fixtures/live): show each banner at most once
   if (totalMatches === 0) {
     topBanner = deck[0];
-    preChildrenBanners.push(deck[1 % deck.length]);
-    footerBanners = [deck[2 % deck.length]];
+    if (deck[1]) preChildrenBanners.push(deck[1]);
+    if (deck[2]) footerBanners = [deck[2]];
   } else if (totalMatches === 1 || totalMatches === 2) {
     topBanner = deck[0];
-    inlineByMatchNumber.set(1, deck[1 % deck.length]);
-    footerBanners = [deck[2 % deck.length]];
+    if (deck[1]) inlineByMatchNumber.set(1, deck[1]);
+    if (deck[2]) footerBanners = [deck[2]];
   } else {
-    const inlineCount = Math.min(
-      totalMatches - 1,
-      Math.max(2, Math.floor(totalMatches / 9))
-    );
+    const inlineCount = Math.min(totalMatches - 1, Math.max(0, deck.length - 1));
     for (let k = 1; k <= inlineCount; k++) {
       const targetMatchNum = Math.round((k * totalMatches) / (inlineCount + 1));
-      inlineByMatchNumber.set(targetMatchNum, deck[(k - 1) % deck.length]);
+      inlineByMatchNumber.set(targetMatchNum, deck[k - 1]);
     }
-    footerBanners = [deck[inlineCount % deck.length]];
+    if (deck[inlineCount]) {
+      footerBanners = [deck[inlineCount]];
+    }
   }
 
   return {
@@ -202,10 +194,11 @@ export function AffiliateSlotBanner({
   className?: string;
 }) {
   const plan = useContext(AffiliateBannerContext);
-  const entry =
-    slot === "trends-top"
-      ? plan?.trendsTopBanner ?? fallback
-      : plan?.trendsMiddleBanner ?? fallback;
+  const entry = plan
+    ? slot === "trends-top"
+      ? plan.trendsTopBanner
+      : plan.trendsMiddleBanner
+    : fallback;
 
   if (!entry) return null;
 
