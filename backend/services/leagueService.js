@@ -9,6 +9,7 @@ import Standing from "../models/Standing.js";
 import League from "../models/League.js";
 import TopScorer from "../models/TopScorer.js";
 import { getLeagueStandings } from "./fixtureService.js";
+import { isQuotaBlocked, noteApiResponse } from "../helpers/apiQuotaGuard.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
@@ -29,12 +30,12 @@ export const getLeagueTopScorers = async (leagueId, season) => {
         const TWELVE_HOURS = 12 * 60 * 60 * 1000;
         const isFresh = cached && cached.lastUpdated && (Date.now() - new Date(cached.lastUpdated).getTime() < TWELVE_HOURS);
 
-        if (isFresh && cached.scorers && cached.scorers.length > 0) {
+        if (isFresh && Array.isArray(cached.scorers)) {
             return cached.scorers;
         }
 
         // 2. Fetch on-demand from API-Football if cache missing or expired
-        if (process.env.API_KEY) {
+        if (process.env.API_KEY && !isQuotaBlocked()) {
             try {
                 const apiRes = await axios.get("https://v3.football.api-sports.io/players/topscorers", {
                     params: {
@@ -45,8 +46,9 @@ export const getLeagueTopScorers = async (leagueId, season) => {
                     timeout: 5000,
                 });
 
-                const rawList = apiRes.data?.response || [];
-                if (rawList.length > 0) {
+                const apiErr = noteApiResponse(apiRes.data);
+                if (!apiErr) {
+                    const rawList = apiRes.data?.response || [];
                     const formatted = rawList.map((item, idx) => ({
                         rank: idx + 1,
                         player: {
@@ -81,7 +83,9 @@ export const getLeagueTopScorers = async (leagueId, season) => {
                         { upsert: true }
                     );
 
-                    return formatted;
+                    if (formatted.length > 0) {
+                        return formatted;
+                    }
                 }
             } catch (apiErr) {
                 console.warn(`[TopScorers] API fetch failed for league ${leagueIdNum}:`, apiErr.message);

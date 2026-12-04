@@ -1,6 +1,7 @@
 import Fixture from "../models/Fixture.js";
 import Standing from "../models/Standing.js";
 import { calculateTeamForm } from "../helpers/formCalculator.js";
+import { extractApiError, isQuotaBlocked, noteApiResponse } from "../helpers/apiQuotaGuard.js";
 import axios from "axios";
 
 console.log("✅ FixtureService Loaded with AllMatches & Live Events/Stats Logic");
@@ -101,64 +102,81 @@ export const getFixtureById = async (fixtureId) => {
         let statistics = fixtureDoc.statistics || matchData.statistics || [];
         let lineups = fixtureDoc.lineups || matchData.lineups || [];
 
-        // ⚡ ON-DEMAND LIVE / FINISHED STATS & EVENTS (Cached per fixture to protect API limit)
+        // ⚡ ON-DEMAND LIVE / FINISHED STATS & EVENTS (Strictly throttled per fixture to protect 7,500/day API limit)
         const now = new Date();
         const lastStatsTime = fixtureDoc.lastStatsFetch ? new Date(fixtureDoc.lastStatsFetch).getTime() : 0;
-        const isStatsStale = (now.getTime() - lastStatsTime) > 120_000; // 2 minutes cache
+        const elapsedSinceStatsMs = now.getTime() - lastStatsTime;
+        const isStatsStale = elapsedSinceStatsMs > 120_000; // 2 minutes cooldown for live/pending
+        const isFinishedStatsStale = elapsedSinceStatsMs > 6 * 60 * 60 * 1000; // 6 hours cooldown for finished missing stats/events
+        const isMissingScoreStale = elapsedSinceStatsMs > 15 * 60 * 1000; // 15 minutes cooldown if FT score is missing
         const kickoffMs = matchData.fixture?.date ? new Date(matchData.fixture.date).getTime() : 0;
         const elapsedSinceKickoffMs = kickoffMs ? (now.getTime() - kickoffMs) : -1;
+
         const isPendingPastKickoff =
             ["NS", "TBD"].includes(currentStatus.short) &&
-            elapsedSinceKickoffMs >= 0 &&
-            elapsedSinceKickoffMs < 12 * 60 * 60 * 1000 &&
+            elapsedSinceKickoffMs >= 2 * 60 * 1000 &&
+            elapsedSinceKickoffMs < 4 * 60 * 60 * 1000 &&
             isStatsStale;
-        const shouldFetchLiveStats = isLive && (events.length === 0 || isStatsStale);
-        const shouldFetchFinishedStats = isFinished && (events.length === 0 || statistics.length === 0 || !score);
+        const shouldFetchLiveStats = isLive && isStatsStale;
+        const shouldFetchFinishedStats =
+            isFinished &&
+            elapsedSinceKickoffMs >= 0 &&
+            elapsedSinceKickoffMs < 48 * 60 * 60 * 1000 &&
+            (events.length === 0 || statistics.length === 0 || !score) &&
+            (!score ? isMissingScoreStale : isFinishedStatsStale);
 
-        if ((shouldFetchLiveStats || shouldFetchFinishedStats || isPendingPastKickoff) && process.env.API_KEY) {
+        if ((shouldFetchLiveStats || shouldFetchFinishedStats || isPendingPastKickoff) && process.env.API_KEY && !isQuotaBlocked()) {
             try {
                 const apiRes = await axios.get(`https://v3.football.api-sports.io/fixtures?id=${fixtureIdNum}`, {
                     headers: { "x-apisports-key": process.env.API_KEY },
                     timeout: 4000,
                 });
-                const fetchedMatch = apiRes.data?.response?.[0];
-                if (fetchedMatch) {
-                    if (fetchedMatch.events && fetchedMatch.events.length > 0) events = fetchedMatch.events;
-                    if (fetchedMatch.statistics && fetchedMatch.statistics.length > 0) statistics = fetchedMatch.statistics;
-                    if (fetchedMatch.lineups && fetchedMatch.lineups.length > 0) lineups = fetchedMatch.lineups;
+                const apiErr = noteApiResponse(apiRes.data);
+                if (!apiErr) {
+                    const fetchedMatch = apiRes.data?.response?.[0];
+                    if (fetchedMatch) {
+                        if (fetchedMatch.events && fetchedMatch.events.length > 0) events = fetchedMatch.events;
+                        if (fetchedMatch.statistics && fetchedMatch.statistics.length > 0) statistics = fetchedMatch.statistics;
+                        if (fetchedMatch.lineups && fetchedMatch.lineups.length > 0) lineups = fetchedMatch.lineups;
 
-                    const fetchedShort = fetchedMatch.fixture?.status?.short;
-                    const fetchedFinished = ["FT", "AET", "PEN"].includes(fetchedShort);
-                    const fetchedLive = ["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"].includes(fetchedShort);
-                    if (fetchedMatch.fixture?.status && (fetchedLive || fetchedFinished)) {
-                        currentStatus = fetchedMatch.fixture.status;
-                        currentGoals = fetchedMatch.goals || currentGoals;
-                        isFinished = fetchedFinished;
-                        isLive = fetchedLive;
-                        displayDate = formatDisplayDate(currentStatus, isLive, isFinished);
-                        score = resolveScore(currentGoals, fetchedMatch.score, isLive, isFinished);
-                    }
-
-                    // Asynchronously persist in Mongo
-                    Fixture.updateOne(
-                        { fixtureId: fixtureIdNum },
-                        {
-                            $set: {
-                                "fixture.events": events,
-                                "events": events,
-                                "statistics": statistics,
-                                "lineups": lineups,
-                                "lastStatsFetch": new Date(),
-                                ...((fetchedLive || fetchedFinished) && fetchedMatch.fixture?.status ? {
-                                    "fixture.fixture.status": fetchedMatch.fixture.status,
-                                    "fixture.goals": fetchedMatch.goals,
-                                    "fixture.score": fetchedMatch.score,
-                                    "livescore": fetchedMatch.score,
-                                    "lastLiveUpdate": new Date(),
-                                } : {})
-                            }
+                        const fetchedShort = fetchedMatch.fixture?.status?.short;
+                        const fetchedFinished = ["FT", "AET", "PEN"].includes(fetchedShort);
+                        const fetchedLive = ["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"].includes(fetchedShort);
+                        if (fetchedMatch.fixture?.status && (fetchedLive || fetchedFinished)) {
+                            currentStatus = fetchedMatch.fixture.status;
+                            currentGoals = fetchedMatch.goals || currentGoals;
+                            isFinished = fetchedFinished;
+                            isLive = fetchedLive;
+                            displayDate = formatDisplayDate(currentStatus, isLive, isFinished);
+                            score = resolveScore(currentGoals, fetchedMatch.score, isLive, isFinished);
                         }
-                    ).catch(e => console.error("Async fixture enrichment update error:", e.message));
+
+                        // Asynchronously persist in Mongo (always stamps lastStatsFetch so empty stats obey cooldown)
+                        Fixture.updateOne(
+                            { fixtureId: fixtureIdNum },
+                            {
+                                $set: {
+                                    "fixture.events": events,
+                                    "events": events,
+                                    "statistics": statistics,
+                                    "lineups": lineups,
+                                    "lastStatsFetch": new Date(),
+                                    ...((fetchedLive || fetchedFinished) && fetchedMatch.fixture?.status ? {
+                                        "fixture.fixture.status": fetchedMatch.fixture.status,
+                                        "fixture.goals": fetchedMatch.goals,
+                                        "fixture.score": fetchedMatch.score,
+                                        "livescore": fetchedMatch.score,
+                                        "lastLiveUpdate": new Date(),
+                                    } : {})
+                                }
+                            }
+                        ).catch(e => console.error("Async fixture enrichment update error:", e.message));
+                    } else {
+                        Fixture.updateOne(
+                            { fixtureId: fixtureIdNum },
+                            { $set: { "lastStatsFetch": new Date() } }
+                        ).catch(e => console.error("Async fixture lastStatsFetch update error:", e.message));
+                    }
                 }
             } catch (err) {
                 console.warn(`⚠️ On-demand stats fetch skipped for fixture ${fixtureIdNum}:`, err.message);
@@ -238,7 +256,7 @@ export const getLeagueStandings = async (leagueId, season, leagueName = "") => {
         }
 
         // 2. If not in DB yet and API_KEY is available, fetch on-demand and cache
-        if (!doc && process.env.API_KEY) {
+        if (!doc && process.env.API_KEY && !isQuotaBlocked()) {
             try {
                 const targetSeason = season || new Date().getFullYear();
                 const stdRes = await axios.get("https://v3.football.api-sports.io/standings", {
@@ -250,36 +268,39 @@ export const getLeagueStandings = async (leagueId, season, leagueName = "") => {
                     timeout: 4000,
                 });
 
-                const lData = stdRes.data?.response?.[0]?.league;
-                if (lData && Array.isArray(lData.standings) && lData.standings.length > 0) {
-                    const newStanding = {
-                        league: {
-                            id: lData.id,
-                            name: lData.name,
-                            country: lData.country,
-                            logo: lData.logo,
-                            flag: lData.flag,
-                            season: lData.season,
-                        },
-                        standings: lData.standings,
-                    };
+                const apiErr = noteApiResponse(stdRes.data);
+                if (!apiErr) {
+                    const lData = stdRes.data?.response?.[0]?.league;
+                    if (lData && Array.isArray(lData.standings) && lData.standings.length > 0) {
+                        const newStanding = {
+                            league: {
+                                id: lData.id,
+                                name: lData.name,
+                                country: lData.country,
+                                logo: lData.logo,
+                                flag: lData.flag,
+                                season: lData.season,
+                            },
+                            standings: lData.standings,
+                        };
 
-                    await Standing.findOneAndUpdate(
-                        { "league.id": leagueId, "league.season": targetSeason },
-                        newStanding,
-                        { upsert: true }
-                    );
-                    return lData.standings;
-                } else {
-                    // Record empty array in DB so we don't query API repeatedly on every request
-                    await Standing.findOneAndUpdate(
-                        { "league.id": leagueId, "league.season": targetSeason },
-                        {
-                            league: { id: leagueId, name: leagueName, season: targetSeason },
-                            standings: [],
-                        },
-                        { upsert: true }
-                    );
+                        await Standing.findOneAndUpdate(
+                            { "league.id": leagueId, "league.season": targetSeason },
+                            newStanding,
+                            { upsert: true }
+                        );
+                        return lData.standings;
+                    } else {
+                        // Record empty array in DB so we don't query API repeatedly on every request
+                        await Standing.findOneAndUpdate(
+                            { "league.id": leagueId, "league.season": targetSeason },
+                            {
+                                league: { id: leagueId, name: leagueName, season: targetSeason },
+                                standings: [],
+                            },
+                            { upsert: true }
+                        );
+                    }
                 }
             } catch (apiErr) {
                 console.warn(`[Standings] On-demand API fetch failed for league ${leagueId} season ${season}:`, apiErr.message);
