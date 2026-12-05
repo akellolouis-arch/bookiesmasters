@@ -73,12 +73,17 @@ export default function PredictionsList({
   const isFirstRender = useRef(true);
   const bannerDeck = useAffiliateDeck(selectedDate);
 
+  useEffect(() => {
+    setSelectedDate(initialDate);
+    setFixtures(initialData);
+  }, [initialDate, initialData]);
+
   // Sync back/forward browser navigation buttons
   useEffect(() => {
     const handlePopState = () => {
       const parts = window.location.pathname.split("/");
       const dateFromPath = parts[parts.length - 1];
-      if (dateFromPath && dateFromPath.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      if (dateFromPath && (dateFromPath === "live" || dateFromPath.match(/^\d{4}-\d{2}-\d{2}$/))) {
         setSelectedDate(dateFromPath);
       }
     };
@@ -87,28 +92,30 @@ export default function PredictionsList({
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Fetch prediction cards on date change without full page reloads
+  // Fetch prediction cards on date change & keep live/today scores fresh
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      if (initialData.length > 0) {
-        return;
-      }
-    }
+    let isCancelled = false;
+    let lastFetchTime = Date.now();
+    const kenyaToday = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+    const isLiveView = selectedDate === "live";
+    const isTodayView = selectedDate === kenyaToday;
+    const isVolatileView = isLiveView || isTodayView;
+    const apiBase = process.env.NEXT_PUBLIC_API_URL;
 
-    async function fetchPredictions() {
-      setIsFetching(true);
+    async function fetchPredictions({ silent = false } = {}) {
+      if (!silent) setIsFetching(true);
       try {
-        let apiUrl = `${process.env.NEXT_PUBLIC_API_URL}/api/predictions/cards?date=${selectedDate}`;
-        if (selectedDate === "live") {
-          apiUrl = `${process.env.NEXT_PUBLIC_API_URL}/api/fixtures/live`;
-        }
+        if (!apiBase) return;
+        const apiUrl = isLiveView
+          ? `${apiBase}/api/fixtures/live`
+          : `${apiBase}/api/predictions/cards?date=${selectedDate}`;
 
-        const res = await fetch(apiUrl);
+        const res = await fetch(apiUrl, isVolatileView ? { cache: "no-store" } : undefined);
         const data = await res.json();
         const rawFixtures = data?.fixtures || [];
+        lastFetchTime = Date.now();
 
-        if (Array.isArray(rawFixtures)) {
+        if (!isCancelled && Array.isArray(rawFixtures)) {
           const mapped: LeagueGroup[] = rawFixtures
             .map((f: any) => {
               if (f.league) {
@@ -129,11 +136,50 @@ export default function PredictionsList({
       } catch (err) {
         console.error("⚠️ Error fetching predictions for date:", selectedDate, err);
       } finally {
-        setIsFetching(false);
+        if (!silent && !isCancelled) setIsFetching(false);
       }
     }
 
-    fetchPredictions();
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      if (initialData.length > 0) {
+        if (isVolatileView) {
+          fetchPredictions({ silent: true });
+        }
+      } else {
+        fetchPredictions();
+      }
+    } else {
+      fetchPredictions();
+    }
+
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    const handleVisibilityChange = () => {
+      if (
+        isVolatileView &&
+        document.visibilityState === "visible" &&
+        Date.now() - lastFetchTime >= 45_000
+      ) {
+        fetchPredictions({ silent: true });
+      }
+    };
+
+    if (isVolatileView) {
+      intervalId = setInterval(() => {
+        if (document.visibilityState === "visible") {
+          fetchPredictions({ silent: true });
+        }
+      }, 60_000);
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      isCancelled = true;
+      if (intervalId) clearInterval(intervalId);
+      if (isVolatileView) {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
   }, [selectedDate]);
 
   // Filter fixtures by searched team name
