@@ -14,16 +14,26 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://bookiesmasters.com"),
+  metadataBase: new URL("https://www.bookiesmasters.com"),
   title: "BookiesMasters",
   description: "Free football predictions, fixtures, events, odds, livescores & insights",
   icons: {
-    icon: '/bookiesmasters_logo_circle.png',
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon-48x48.png", type: "image/png", sizes: "48x48" },
+      { url: "/icon-96x96.png", type: "image/png", sizes: "96x96" },
+      { url: "/icon-144x144.png", type: "image/png", sizes: "144x144" },
+      { url: "/icon-192x192.png", type: "image/png", sizes: "192x192" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     title: "BookiesMasters | Premier Football Predictions",
     description: "Get free football predictions, live scores, and expert insights for all major leagues.",
-    url: "https://bookiesmasters.com",
+    url: "https://www.bookiesmasters.com",
     siteName: "BookiesMasters",
     images: [
       {
@@ -101,8 +111,8 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "SportsOrganization",
               "name": "BookiesMasters",
-              "url": "https://bookiesmasters.com",
-              "logo": "https://bookiesmasters.com/bookiesmasters_text_v2.png",
+              "url": "https://www.bookiesmasters.com",
+              "logo": "https://www.bookiesmasters.com/bookiesmasters_logo_circle.png",
               "sameAs": [
                 "https://www.facebook.com/profile.php?id=61556994182742",
                 "https://twitter.com/bookiesmasters"

@@ -143,7 +143,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
             description,
             images: [
                 {
-                    url: "https://bookiesmasters.com/match_poster.png", // Fallback, could be dynamic
+                    url: "https://www.bookiesmasters.com/match_poster.png", // Fallback, could be dynamic
                     width: 1200,
                     height: 630,
                     alt: `${home} vs ${away}`,

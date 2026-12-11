@@ -5,7 +5,7 @@ import Fixture from '@/backend/models/Fixture';
 export const revalidate = 86400; // Cache sitemap for 24 hours at the Edge
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const baseUrl = 'https://bookiesmasters.com';
+    const baseUrl = 'https://www.bookiesmasters.com';
 
     // 1. Static Routes
     const staticRoutes: MetadataRoute.Sitemap = [

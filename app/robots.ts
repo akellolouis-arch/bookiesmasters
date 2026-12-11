@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/api/", "/admin/", "/login", "/debug/"],
       },
     ],
-    sitemap: "https://bookiesmasters.com/sitemap.xml",
+    sitemap: "https://www.bookiesmasters.com/sitemap.xml",
   };
 }
